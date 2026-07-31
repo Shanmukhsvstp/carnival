@@ -16,6 +16,11 @@ const cloneEmails = () =>
     attachments: e.attachments ? e.attachments.map((a) => ({ ...a })) : null,
   }));
 
+const findFirstVisible = (list) =>
+  list.find(
+    (e) => !e.sent && !e.spam && !e.draft && !e.trashed && (e.category || 'Primary') === 'Primary'
+  );
+
 const stripHtml = (html) => {
   if (typeof document === 'undefined') return '';
   const div = document.createElement('div');
@@ -24,13 +29,20 @@ const stripHtml = (html) => {
 };
 
 export default function GmailClone() {
-  const [emails, setEmails] = useState(cloneEmails);
+  const [emails, setEmails] = useState(() => {
+    const initial = cloneEmails();
+    const first = findFirstVisible(initial);
+    return first ? initial.map((e) => (e.id === first.id ? { ...e, read: true } : e)) : initial;
+  });
   const [currentView, setCurrentView] = useState('inbox');
   const [currentCategory, setCurrentCategory] = useState('Primary');
   const [currentLabel, setCurrentLabel] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState(() => new Set());
-  const [currentEmailId, setCurrentEmailId] = useState(null);
+  const [currentEmailId, setCurrentEmailId] = useState(() => {
+    const first = findFirstVisible(EMAILS);
+    return first ? first.id : null;
+  });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [composeOpen, setComposeOpen] = useState(false);
@@ -232,17 +244,6 @@ export default function GmailClone() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [composeOpen, currentEmailId]);
-
-  useEffect(() => {
-    const first = emails.find(
-      (e) => !e.sent && !e.spam && !e.draft && !e.trashed && (e.category || 'Primary') === 'Primary'
-    );
-    if (first) {
-      setEmails((prev) => prev.map((e) => (e.id === first.id ? { ...e, read: true } : e)));
-      setCurrentEmailId(first.id);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const handleSelectView = useCallback((view) => setView(view, null), [setView]);
 
